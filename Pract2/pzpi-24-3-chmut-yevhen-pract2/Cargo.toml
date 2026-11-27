@@ -1,0 +1,8 @@
+[package]
+name = "rust_refactoring_methods"
+version = "0.1.0"
+edition = "2021"
+description = "Приклади методів рефакторингу Мартіна Фаулера мовою Rust (ПЗ №2)"
+
+[lib]
+path = "code-examples-refactoring-methods.rs"

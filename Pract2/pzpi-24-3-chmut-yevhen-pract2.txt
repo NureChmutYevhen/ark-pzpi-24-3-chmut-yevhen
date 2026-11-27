@@ -1,0 +1,1052 @@
+                    МІНІСТЕРСТВО ОСВІТИ І НАУКИ УКРАЇНИ
+   ХАРКІВСЬКИЙ НАЦІОНАЛЬНИЙ УНІВЕРСИТЕТ РАДІОЕЛЕКТРОНІКИ
+
+
+
+                          Кафедра Програмної інженерії
+
+
+
+
+                                       Звіт
+                          до практичного завдання №2
+     з дисципліни: «Аналіз та рефакторинг коду програмного забезпечення»
+з теми: «Методи рефакторингу коду програмного забезпечення на мові Rust
+(Replace Temp with Query, Replace Data Value with Object, Replace Conditional with
+                                 Polymorphism)»
+
+
+
+
+Виконали:                                                              Перевірив:
+ст. гр. ПЗПІ-24-3                                                ст. викл. каф. ПІ
+Чмут Є. О.                                                          Сокорчук І. П.
+
+
+
+
+                                  Харків – 2026
+                                                                                 2
+2 МЕТОДИ РЕФАКТОРИНГУ КОДУ ПРОГРАМНОГО ЗАБЕЗПЕЧЕННЯ НА
+МОВІ RUST (REPLACE TEMP WITH QUERY, REPLACE DATA VALUE WITH
+        OBJECT, REPLACE CONDITIONAL WITH POLYMORPHISM)
+
+      2.1 Історія змін
+
+Таблиця 2.1 – Історія змін звіту
+                         Версія
+ №         Дата                    Опис змін та виправлень
+                          звіту
+                                   Обрано три вільні методи рефакторингу з
+                                   каталогу Мартіна Фаулера (Replace Temp with
+                                   Query, Replace Data Value with Object, Replace
+  1     25.11.2026        0.1
+                                   Conditional with Polymorphism) та розроблено
+                                   початковий Rust-модуль предметної області
+                                   «Notes-On-Walk».
+                                   Виконано рефакторинг прикладів, реалізовано
+                                   порівняльні модульні тести збереження
+                                   поведінки (cargo test), перевірено якість
+  2     26.11.2026        1.0      засобами cargo fmt і cargo clippy, підготовлено
+                                   презентацію на 12 слайдів, сценарій доповіді та
+                                   звіт за ДСТУ 3008:2015 у форматах PDF і TXT
+                                   (UTF-8).
+
+      2.2 Завдання
+
+      Обрати три методи рефакторингу програмного коду з книги Мартіна Фаулера
+«Refactoring: Improving the Design of Existing Code», які не повторюються серед
+студентів академічної групи (Replace Temp with Query, Replace Data Value with
+Object, Replace Conditional with Polymorphism). Навести приклади власного коду
+мовою Rust (модуль обробки польових записів та телеметрії IoT-пульта системи
+«Notes-On-Walk»), який потребує покращення, та продемонструвати застосування
+кожного обраного методу: описати проблему початкової версії, навести код до
+і після рефакторингу, підтвердити збереження поведінки модульними тестами
+й обґрунтувати технічні переваги змін. Підготувати презентацію на 12 слайдів,
+сценарій відеодоповіді, звіт за вимогами ДСТУ 3008:2015 у форматах PDF і TXT
+(UTF-8) та розмістити результати у репозиторії GitHub.
+                                                                                      3
+       2.3 Опис виконаної роботи
+
+       2.3.1 Загальна характеристика предметної області та підходу до рефакторингу
+
+       Рефакторинг — це дисциплінована зміна внутрішньої структури програмного
+забезпечення, спрямована на полегшення його розуміння та модифікації
+без зміни спостережуваної зовнішньої поведінки. Як об’єкт рефакторингу
+розроблено власний Rust-крейт «rust_refactoring_methods» («Pract2/pzpi-24-3-
+chmut-yevhen-pract2/code-examples-refactoring-methods.rs»), який моделює логіку
+обробки польових голосових записів і телеметрії апаратного IoT-пульта системи
+«Notes-On-Walk».
+       Для гарантованого збереження функціональності всі три перетворення
+реалізовано у парних модулях «before» та «after», а поведінкова еквівалентність
+доведена набором модульних тестів «cargo test» на робочих і граничних вхідних
+даних.
+
+       2.3.2 Метод 1: Replace Temp with Query (Заміна тимчасової змінної запитом)
+
+       Опис           проблеми.            У            початковій            реалізації
+(«replace_temp_with_query::before::FieldLogDraft::build_summary»,      див.     додаток
+В.1)     обчислення   коефіцієнта   достовірності      за   рівнем   фонового     шуму
+(«clamped_noise», «penalty», «confidence»), визначення пріоритету («lower»,
+«priority»)   та   ознаки   обов’язкової   перевірки    менеджером     («review_flag»)
+зберігаються у ланцюжку тимчасових локальних змінних усередині одного
+методу. Такі проміжні змінні збільшують довжину методу, ускладнюють подальшу
+декомпозицію та унеможливлюють повторне використання бізнес-правил в інших
+методах структури.
+       Застосування методу. Кожен вираз, що обчислював тимчасову змінну,
+винесено у власний самодокументований метод-запит структури «FieldLogDraft»
+(«replace_temp_with_query::after», додаток В.2): «confidence()», «priority()» та
+«requires_manager_review()». Метод «build_summary()» звертається безпосередньо
+до цих запитів.
+       Переваги після рефакторингу. Зник ланцюжок проміжних локальних
+змінних, бізнес-правила оцінки достовірності й пріоритету стали доступними
+                                                                                  4
+для повторного використання та ізольованого тестування, а текст методу
+«build_summary()» став стислим і прозорим.
+
+      2.3.3 Метод 2: Replace Data Value with Object (Заміна простого значення даних
+об’єктом)
+
+      Опис            проблеми.            У            вихідній         структурі
+(«replace_data_value_with_object::before::RawVoicePacket», додаток В.3) серійний
+код IoT-пульта («device_code: String»), тривалість запису («duration_ms: u64») та
+географічні координати («latitude: f64», «longitude: f64») представлені звичайними
+примітивними типами без інкапсульованих обмежень. Унаслідок цього логіка
+нормалізації коду пульта, перевірки обмеження тривалості до 60 000 мс і
+валідації географічних меж розпорошена та дублюється у зовнішніх функціях
+(«format_audit_line», «is_within_site_bounds»).
+      Застосування методу. Кожне просте значення даних замінено на
+самостійний доменний об’єкт-значення Rust із приватними полями, валідувальним
+конструктором і супутньою поведінкою («replace_data_value_with_object::after»,
+додаток В.4): «DeviceSerial» (нормалізація й перевірка префікса «RPI-»),
+«RecordingDuration» (контроль діапазону «1..=60000» мс і метод «pcm_bytes»)
+та   «GeoPoint»    (перевірка   широти/довготи,   методи     «is_within_bounds»   і
+«format_coords»). Агрегатна структура «VoicePacket» складається з цих об’єктів.
+      Переваги після рефакторингу. Повністю ліквідовано дублювання перевірок
+коректності даних у бізнес-функціях, поведінку перенесено туди, де зберігаються
+дані, а система типів Rust гарантує неможливість існування невалідного
+«VoicePacket».
+
+      2.3.4 Метод 3: Replace Conditional with Polymorphism (Заміна умовної логіки
+поліморфізмом)
+
+      Опис        проблеми.        У        вихідному       модулі      телеметрії
+(«replace_conditional_with_polymorphism::before», додаток В.5) тип пристрою
+зберігається у вигляді рядкового поля «device_kind» («"ptt_v1"», «"ptt_v2_rugged"»,
+«"mobile_gateway"»). Вибір формули витрати батареї, порогу критичного заряду
+та назви моделі повторюється у трьох окремих конструкціях «match» у функціях
+                                                                                     5
+«estimate_drain_percent», «is_battery_critical» і «build_health_status». Такий підхід
+порушує принцип відкритості/закритості (OCP): додавання нової апаратної моделі
+вимагає редагування всіх розгалужень, а описка в рядку типу не виявляється
+компілятором.
+       Застосування методу. У мові Rust поліморфізм ідіоматично реалізовано за
+допомогою трейту «FieldDevice» («replace_conditional_with_polymorphism::after»,
+додаток    В.6),    який   визначає    інтерфейс   «label»,   «estimate_drain_percent»,
+«critical_threshold» і базовий метод «is_battery_critical». Кожну апаратну модель
+виділено    в   окрему     структуру   («PttControllerV1»,    «RuggedPttControllerV2»,
+«MobileGateway») із власною реалізацією трейту, а функція «build_health_status»
+працює поліморфно через «&dyn FieldDevice» без жодного оператора «match».
+       Переваги після рефакторингу. Повністю ліквідовано дублювання умовних
+операторів за типом пристрою, усунуто ризик помилок у рядкових ідентифікаторах
+та забезпечено безпечне розширення системи новими моделями пристроїв без
+модифікації наявної логіки діагностики.
+
+       2.3.5 Автоматизована перевірка результатів та інструменти рефакторингу в
+Rust
+
+       Для підтвердження якості виконаного рефакторингу проведено повний цикл
+перевірок у каталозі «Pract2/pzpi-24-3-chmut-yevhen-pract2/»:
+       –   «cargo           test»          —          усі           3          набори
+           порівняльних      тестів    («replace_temp_with_query_preserves_behavior»,
+           «replace_data_value_with_object_preserves_behavior»,
+           «polymorphism_preserves_behavior_across_all_devices», див. додаток В.7)
+           успішно пройдено, що доводить тотожність поведінки до і після
+           рефакторингу;
+       –   «cargo clippy --all-targets -- -D warnings» — 0 попереджень у
+           відрефактореному коді;
+       –   «cargo fmt --check» — повна відповідність стандарту форматування Rust.
+       На практиці для автоматизації рефакторингу в екосистемі Rust доцільно
+застосовувати мовний сервер «rust-analyzer» (підтримує Extract Function, Generate
+                                                                                 6
+Trait Impl, Rename), інтегроване середовище JetBrains RustRover (майстри Extract
+Method, Change Signature, Move) та утиліту «cargo clippy --fix».
+
+     2.4 Висновки
+
+     У ході виконання практичного завдання № 2 досліджено та практично
+застосовано три методи рефакторингу з каталогу Мартіна Фаулера на прикладі
+власного коду мовою програмування Rust.
+      –   Застосування методу Replace Temp with Query усунуло ланцюжок
+          проміжних тимчасових змінних у методі формування запису журналу та
+          зробило бізнес-правила доступними через методи-запити «confidence()»,
+          «priority()» і «requires_manager_review()».
+      –   Застосування методу Replace Data Value with Object перетворило
+          примітивні поля на типізовані доменні структури «DeviceSerial»,
+          «RecordingDuration» і «GeoPoint», зосередивши валідацію інваріантів і
+          поведінку в одному місці.
+      –   Застосування методу Replace Conditional with Polymorphism на базі
+          трейту «FieldDevice» усунуло дублювання конструкцій «match» за
+          рядковим типом пристрою та забезпечило відповідність принципу
+          відкритості/закритості.
+      –   Модульні тести («cargo test») та статичний аналіз («cargo clippy», «cargo
+          fmt») підтвердили повне збереження зовнішньої поведінки і високу якість
+          отриманого коду.
+                                                                                7
+                     3 ВИКОРИСТАНІ ДЖЕРЕЛА
+
+1.   Fowler M. Refactoring: Improving the Design of Existing Code. 1st ed. Boston:
+     Addison-Wesley Professional, 1999. 431 p.
+2.   Fowler M. Refactoring: Improving the Design of Existing Code. 2nd ed.
+     Boston: Addison-Wesley Professional, 2018. 448 p.
+3.   Refactoring.Guru. Refactoring Catalog. URL: https://refactoring.guru/
+     refactoring/catalog (дата звернення: 25.11.2026).
+4.   Klabnik S., Nichols C. The Rust Programming Language. 2nd ed. San
+     Francisco: No Starch Press, 2023. 560 p.
+5.   Martin R. C. Clean Code: A Handbook of Agile Software Craftsmanship.
+     Boston: Prentice Hall, 2008. 464 p.
+6.   rust-analyzer User Manual — Assists & Code Transformations. URL: https://
+     rust-analyzer.github.io/manual.html (дата звернення: 25.11.2026).
+7.   ДСТУ 3008:2015. Інформація та документація. Звіти у сфері науки і
+     техніки. Структура та правила оформлювання. Київ: ДП «УкрНДНЦ»,
+     2016. 26 с.
+                                                                               8
+                                  ДОДАТОК А
+                                 ВІДЕОЗАПИС
+
+     Відеозапис доповіді на YouTube: https://youtu.be/yXFCFotwslU
+     Хронологічний опис відеозапису:
+     00:00 — Титульний слайд і представлення доповіді
+00:19 — Вступ: сутність рефакторингу та три обрані методи Фаулера
+01:04 — Контекст власного коду («Notes-On-Walk») і виявлені проблеми
+01:49 — Метод 1 — Replace Temp with Query: код до рефакторингу
+02:29 — Метод 1 — Replace Temp with Query: код після рефакторингу
+02:59 — Метод 2 — Replace Data Value with Object: код до рефакторингу
+03:38 — Метод 2 — Replace Data Value with Object: код після рефакторингу
+04:22 — Метод 3 — Replace Conditional with Polymorphism: код до рефакторингу
+05:04 — Метод 3 — Replace Conditional with Polymorphism: трейт «FieldDevice»
+після змін
+05:46 — Перевірка збереження поведінки: «cargo test», «clippy» та «rustfmt»
+06:18 — Інструменти автоматизованого рефакторингу для Rust
+06:39 — Висновки та використані джерела
+                                                                      9
+                           ДОДАТОК Б
+                    СЛАЙДИ ПРЕЗЕНТАЦІЇ
+
+
+
+
+         Рисунок Б.1 – Титульний слайд презентації ПЗ № 2
+
+
+
+
+Рисунок Б.2 – Вступ: сутність рефакторингу та обрані методи Фаулера
+                                                                       10
+
+
+
+
+     Рисунок Б.3 – Контекст власного коду та критерії оцінювання
+
+
+
+
+Рисунок Б.4 – Метод 1 — Replace Temp with Query: код до рефакторингу
+                                                                          11
+
+
+
+
+Рисунок Б.5 – Метод 1 — Replace Temp with Query: код після рефакторингу
+
+
+
+
+     Рисунок Б.6 – Метод 2 — Replace Data Value with Object: код до
+                                                                        12
+
+
+
+
+  Рисунок Б.7 – Метод 2 — Replace Data Value with Object: код після
+
+
+
+
+Рисунок Б.8 – Метод 3 — Replace Conditional with Polymorphism: код до
+                                                                           13
+
+
+
+
+Рисунок Б.9 – Метод 3 — Replace Conditional with Polymorphism: код після
+
+
+
+
+  Рисунок Б.10 – Перевірка збереження поведінки після рефакторингу
+                                                                    14
+
+
+
+
+Рисунок Б.11 – Інструменти автоматизованого рефакторингу для Rust
+
+
+
+
+         Рисунок Б.12 – Висновки та використані джерела
+                                                                                   15
+                                    ДОДАТОК В
+                                ПРОГРАМНИЙ КОД
+
+В.1 Метод Replace Temp with Query — код до рефакторингу
+GitHub       репозиторій:    https://github.com/NureChmutYevhen/ark-pzpi-24-3-chmut-
+yevhen/blob/main/Pract2/pzpi-24-3-chmut-yevhen-pract2/code-examples-refactoring-
+methods.rs
+         pub mod replace_temp_with_query {
+             use crate::MAX_RECORDING_DURATION_MS;
+
+             /// Код до рефакторингу: проміжні обчислення збережені в
+         локальних тимчасових
+             /// змінних усередині `build_summary`, що унеможливлює їхнє
+         повторне використання.
+             pub mod before {
+                 use super::MAX_RECORDING_DURATION_MS;
+
+                   /// Чернетка польового голосового запису журналу робіт.
+                   #[derive(Debug, Clone)]
+                   pub struct FieldLogDraft<'a> {
+                       pub worker: &'a str,
+                       pub duration_ms: u64,
+                       pub noise_db: f32,
+                       pub transcript: &'a str,
+                   }
+
+                 impl FieldLogDraft<'_> {
+                     /// Формує підсумковий рядок журналу з використанням
+         набору тимчасових змінних.
+                     ///
+                     /// # Errors
+                     ///
+                     /// Повертає помилку за некоректної тривалості або
+         порожньої транскрипції.
+                     pub fn build_summary(&self) -> Result<String, &'static
+         str> {
+                         if self.duration_ms == 0 || self.duration_ms >
+         MAX_RECORDING_DURATION_MS {
+                             return Err("тривалість запису поза межами
+         1..60000 мс");
+                         }
+                         let cleaned = self.transcript.trim();
+                         if cleaned.is_empty() {
+                             return Err("порожній текст транскрипції");
+                         }
+
+                            // Ланцюжок тимчасових змінних, прив'язаних до
+         одного методу
+                            let clamped_noise = self.noise_db.clamp(30.0,
+         110.0);
+                            let penalty = (clamped_noise - 30.0) / 100.0;
+                            let confidence = (1.0 - penalty).clamp(0.15, 0.99);
+
+                            let lower = cleaned.to_lowercase();
+                                                                                   16
+
+                         let priority = if lower.contains("аварія") ||
+         lower.contains("витік") {
+                             "CRITICAL"
+                         } else if lower.contains("пошкодження") ||
+         confidence < 0.50 {
+                             "HIGH"
+                         } else {
+                             "NORMAL"
+                         };
+
+                         let review_flag = if priority != "NORMAL" ||
+         confidence < 0.65 {
+                             " [ПЕРЕВІРКА]"
+                         } else {
+                             ""
+                         };
+
+                            Ok(format!(
+                                "[{priority}] {} (довіра: {:.0}%){review_flag}:
+         {cleaned}",
+                                 self.worker,
+                                 confidence * 100.0
+                            ))
+                       }
+                  }
+             }
+
+
+В.2 Метод Replace Temp with Query — код після рефакторингу
+GitHub       репозиторій:    https://github.com/NureChmutYevhen/ark-pzpi-24-3-chmut-
+yevhen/blob/main/Pract2/pzpi-24-3-chmut-yevhen-pract2/code-examples-refactoring-
+methods.rs
+             /// Код після рефакторингу: кожне тимчасове обчислення винесено
+         у власний
+             /// метод-запит (`confidence`, `priority`,
+         `requires_manager_review`).
+             pub mod after {
+                 use super::MAX_RECORDING_DURATION_MS;
+
+                 /// Чернетка польового голосового запису з методами-
+         запитами замість тимчасових змінних.
+                 #[derive(Debug, Clone)]
+                 pub struct FieldLogDraft<'a> {
+                     pub worker: &'a str,
+                     pub duration_ms: u64,
+                     pub noise_db: f32,
+                     pub transcript: &'a str,
+                 }
+
+                 impl FieldLogDraft<'_> {
+                     /// Запит: обчислює коефіцієнт достовірності
+         розпізнавання за рівнем шуму (дБ).
+                     #[must_use]
+                     pub fn confidence(&self) -> f32 {
+                         let penalty = (self.noise_db.clamp(30.0, 110.0) -
+         30.0) / 100.0;
+                                                                       17
+
+                  (1.0 - penalty).clamp(0.15, 0.99)
+              }
+
+            /// Запит: визначає пріоритет запису на основі змісту
+транскрипції та достовірності.
+            #[must_use]
+            pub fn priority(&self) -> &'static str {
+                let lower = self.transcript.trim().to_lowercase();
+                if lower.contains("аварія") ||
+lower.contains("витік") {
+                    "CRITICAL"
+                } else if lower.contains("пошкодження") ||
+self.confidence() < 0.50 {
+                    "HIGH"
+                } else {
+                    "NORMAL"
+                }
+            }
+
+              /// Запит: чи потребує чернетка обов'язкової перевірки
+менеджером.
+              #[must_use]
+              pub fn requires_manager_review(&self) -> bool {
+                  self.priority() != "NORMAL" || self.confidence() <
+0.65
+              }
+
+            /// Формує підсумковий рядок журналу, звертаючись до
+методів-запитів.
+            ///
+            /// # Errors
+            ///
+            /// Повертає помилку за некоректної тривалості або
+порожньої транскрипції.
+            pub fn build_summary(&self) -> Result<String, &'static
+str> {
+                 if self.duration_ms == 0 || self.duration_ms >
+MAX_RECORDING_DURATION_MS {
+                     return Err("тривалість запису поза межами
+1..60000 мс");
+                 }
+                 let cleaned = self.transcript.trim();
+                 if cleaned.is_empty() {
+                     return Err("порожній текст транскрипції");
+                 }
+                 let review_flag = if self.requires_manager_review()
+{
+                     " [ПЕРЕВІРКА]"
+                 } else {
+                     ""
+                 };
+                 Ok(format!(
+                     "[{}] {} (довіра: {:.0}%){review_flag}:
+{cleaned}",
+                     self.priority(),
+                     self.worker,
+                     self.confidence() * 100.0
+                 ))
+            }
+                                                                                   18
+
+                  }
+             }
+         }
+
+         /// Метод 2: Replace Data Value with Object (Заміна простого
+         значення даних об'єктом).
+
+
+В.3 Метод Replace Data Value with Object — код до рефакторингу
+GitHub       репозиторій:   https://github.com/NureChmutYevhen/ark-pzpi-24-3-chmut-
+yevhen/blob/main/Pract2/pzpi-24-3-chmut-yevhen-pract2/code-examples-refactoring-
+methods.rs
+         pub mod replace_data_value_with_object {
+             use crate::MAX_RECORDING_DURATION_MS;
+
+             /// Код до рефакторингу: усі характеристики голосового пакета
+         зберігаються
+             /// як прості примітиви, через що перевірки й форматування
+         розпорошені по функціях.
+             pub mod before {
+                 use super::MAX_RECORDING_DURATION_MS;
+
+                 /// Голосовий пакет, представлений простими примітивними
+         полями без інваріантів.
+                 #[derive(Debug, Clone)]
+                 pub struct RawVoicePacket {
+                     pub device_code: String,
+                     pub duration_ms: u64,
+                     pub latitude: f64,
+                     pub longitude: f64,
+                 }
+
+                 /// Перевіряє примітивні поля вручну та формує аудиторський
+         рядок пакета.
+                 ///
+                 /// # Errors
+                 ///
+                 /// Повертає помилку за некоректного коду пульта,
+         тривалості чи GPS-координат.
+                 pub fn format_audit_line(
+                     packet: &RawVoicePacket,
+                     sample_rate_hz: u32,
+                 ) -> Result<String, &'static str> {
+                     let normalized_code =
+         packet.device_code.trim().to_uppercase();
+                     if !normalized_code.starts_with("RPI-") ||
+         normalized_code.len() < 6 {
+                         return Err("некоректний серійний код IoT-пульта");
+                     }
+                     if packet.duration_ms == 0 || packet.duration_ms >
+         MAX_RECORDING_DURATION_MS {
+                         return Err("тривалість запису поза межами 1..60000
+         мс");
+                     }
+                     if !(-90.0..=90.0).contains(&packet.latitude)
+                         || !(-180.0..=180.0).contains(&packet.longitude)
+                                                                                   19
+
+                      {
+                          return Err("координати поза допустимими межами");
+                     }
+                     let pcm_bytes = packet.duration_ms *
+         u64::from(sample_rate_hz) * 2 / 1000;
+                     Ok(format!(
+                          "device={normalized_code} dur={}ms pcm={pcm_bytes}B
+         gps=({:.4},{:.4})",
+                         packet.duration_ms, packet.latitude,
+         packet.longitude
+                     ))
+                 }
+
+                 /// Окрема перевірка належності координат до прямокутної
+         зони майданчика
+                 /// змушена знову валідувати ті самі сирі числа `latitude`
+         і `longitude`.
+                 ///
+                 /// # Errors
+                 ///
+                 /// Повертає помилку, якщо координати виходять за
+         географічні межі.
+                 pub fn is_within_site_bounds(
+                     packet: &RawVoicePacket,
+                     lat_range: (f64, f64),
+                     lon_range: (f64, f64),
+                 ) -> Result<bool, &'static str> {
+                     if !(-90.0..=90.0).contains(&packet.latitude)
+                         || !(-180.0..=180.0).contains(&packet.longitude)
+                     {
+                         return Err("координати поза допустимими межами");
+                     }
+                     Ok(packet.latitude >= lat_range.0
+                         && packet.latitude <= lat_range.1
+                         && packet.longitude >= lon_range.0
+                         && packet.longitude <= lon_range.1)
+                 }
+             }
+
+
+В.4 Метод Replace Data Value with Object — код після рефакторингу
+GitHub       репозиторій:   https://github.com/NureChmutYevhen/ark-pzpi-24-3-chmut-
+yevhen/blob/main/Pract2/pzpi-24-3-chmut-yevhen-pract2/code-examples-refactoring-
+methods.rs
+             /// Код після рефакторингу: кожне просте значення даних
+         перетворено на
+             /// самостійний об'єкт-значення з інкапсульованими інваріантами
+         та методами.
+             pub mod after {
+                 use super::MAX_RECORDING_DURATION_MS;
+
+                 /// Доменний об'єкт серійного номера IoT-пульта
+         (нормалізований формат `RPI-...`).
+                 #[derive(Debug, Clone, PartialEq, Eq)]
+                 pub struct DeviceSerial(String);
+                                                                     20
+
+        impl DeviceSerial {
+            /// Створює валідований серійний номер у верхньому
+регістрі.
+            ///
+            /// # Errors
+            ///
+            /// Повертає помилку, якщо код не починається з `RPI-`
+або занадто короткий.
+            pub fn new(raw: &str) -> Result<Self, &'static str> {
+                let normalized = raw.trim().to_uppercase();
+                if !normalized.starts_with("RPI-") ||
+normalized.len() < 6 {
+                    return Err("некоректний серійний код IoT-
+пульта");
+                }
+                Ok(Self(normalized))
+            }
+
+            /// Повертає рядок нормалізованого серійного номера.
+            #[must_use]
+            pub fn as_str(&self) -> &str {
+                &self.0
+            }
+        }
+
+        /// Доменний об'єкт тривалості аудіозапису з контролем
+обмеження FE-16.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        pub struct RecordingDuration(u64);
+
+        impl RecordingDuration {
+            /// Створює тривалість із гарантією належності
+діапазону `1..=60000` мс.
+            ///
+            /// # Errors
+            ///
+            /// Повертає помилку за нульової або надмірної
+тривалості.
+            pub fn new(ms: u64) -> Result<Self, &'static str> {
+                if ms == 0 || ms > MAX_RECORDING_DURATION_MS {
+                    return Err("тривалість запису поза межами
+1..60000 мс");
+                }
+                Ok(Self(ms))
+            }
+
+            /// Повертає тривалість у мілісекундах.
+            #[must_use]
+            pub const fn as_ms(self) -> u64 {
+                self.0
+            }
+
+            /// Розраховує очікуваний розмір 16-бітного моно-
+аудіопотоку PCM у байтах.
+            #[must_use]
+            pub const fn pcm_bytes(self, sample_rate_hz: u32) ->
+u64 {
+                self.0 * (sample_rate_hz as u64) * 2 / 1000
+            }
+                                                                   21
+
+        }
+
+        /// Доменний об'єкт географічної точки з перевіркою
+діапазонів координат.
+        #[derive(Debug, Clone, Copy, PartialEq)]
+        pub struct GeoPoint {
+            latitude: f64,
+            longitude: f64,
+        }
+
+        impl GeoPoint {
+            /// Створює точку з перевіркою широти (`-90..=90`) та
+довготи (`-180..=180`).
+            ///
+            /// # Errors
+            ///
+            /// Повертає помилку за виходу координат за географічні
+межі.
+            pub fn new(latitude: f64, longitude: f64) ->
+Result<Self, &'static str> {
+                if !(-90.0..=90.0).contains(&latitude) || !
+(-180.0..=180.0).contains(&longitude) {
+                    return Err("координати поза допустимими
+межами");
+                }
+                Ok(Self {
+                    latitude,
+                    longitude,
+                })
+            }
+
+            /// Перевіряє належність точки до заданих меж
+будівельного майданчика.
+            #[must_use]
+            pub fn is_within_bounds(self, lat_range: (f64, f64),
+lon_range: (f64, f64)) -> bool {
+                self.latitude >= lat_range.0
+                    && self.latitude <= lat_range.1
+                    && self.longitude >= lon_range.0
+                    && self.longitude <= lon_range.1
+            }
+
+            /// Форматує координати з точністю до 4 знаків після
+коми.
+            #[must_use]
+            pub fn format_coords(self) -> String {
+                format!("({:.4},{:.4})", self.latitude,
+self.longitude)
+            }
+        }
+
+        /// Голосовий пакет, складений із типізованих доменних
+об'єктів-значень.
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct VoicePacket {
+            pub device: DeviceSerial,
+            pub duration: RecordingDuration,
+            pub location: GeoPoint,
+        }
+                                                                                   22
+
+
+                 impl VoicePacket {
+                     /// Формує аудиторський рядок без повторних перевірок —
+         усі інваріанти вже доведені.
+                     #[must_use]
+                     pub fn format_audit_line(&self, sample_rate_hz: u32) ->
+         String {
+                         format!(
+                             "device={} dur={}ms pcm={}B gps={}",
+                             self.device.as_str(),
+                             self.duration.as_ms(),
+                             self.duration.pcm_bytes(sample_rate_hz),
+                             self.location.format_coords(),
+                         )
+                     }
+                 }
+             }
+         }
+
+
+В.5 Метод Replace Conditional with Polymorphism — код до рефакторингу
+GitHub       репозиторій:   https://github.com/NureChmutYevhen/ark-pzpi-24-3-chmut-
+yevhen/blob/main/Pract2/pzpi-24-3-chmut-yevhen-pract2/code-examples-refactoring-
+methods.rs
+         pub mod replace_conditional_with_polymorphism {
+             /// Код до рефакторингу: логіка розрахунку витрат батареї та
+         критичного порогу
+             /// розкидана по кількох конструкціях `match` на основі
+         рядкового коду типу.
+             pub mod before {
+                 /// Сирі телеметричні дані пристрою із рядковим маркером
+         моделі.
+                 #[derive(Debug, Clone)]
+                 pub struct RawDeviceTelemetry {
+                     pub device_kind: String,
+                     pub battery_percent: u8,
+                     pub recording_secs: u32,
+                     pub temperature_c: i16,
+                 }
+
+                 /// Оцінює витрату заряду батареї залежно від моделі
+         пристрою.
+                 #[must_use]
+                 pub fn estimate_drain_percent(telemetry:
+         &RawDeviceTelemetry) -> u8 {
+                     let cold_factor = u32::from(telemetry.temperature_c <
+         0);
+                     let drain = match telemetry.device_kind.as_str() {
+                          "ptt_v1" => (telemetry.recording_secs / 15) + 1 +
+         cold_factor * 2,
+                          "ptt_v2_rugged" => (telemetry.recording_secs / 30)
+         + 1 + cold_factor,
+                          "mobile_gateway" => (telemetry.recording_secs / 20)
+         + 2 + cold_factor,
+                          _ => (telemetry.recording_secs / 10) + 2,
+                     };
+                                                                                   23
+
+                      u8::try_from(drain).unwrap_or(u8::MAX)
+                  }
+
+                 /// Перевіряє критичний рівень заряду через повторне
+         розгалуження за `device_kind`.
+                 #[must_use]
+                 pub fn is_battery_critical(telemetry: &RawDeviceTelemetry)
+         -> bool {
+                     let threshold = match telemetry.device_kind.as_str() {
+                         "ptt_v1" => 20,
+                         "ptt_v2_rugged" => 10,
+                         "mobile_gateway" => 15,
+                         _ => 25,
+                     };
+                     telemetry.battery_percent <= threshold
+                 }
+
+                 /// Формує діагностичний статус пристрою з третім
+         розгалуженням за `device_kind`.
+                 #[must_use]
+                 pub fn build_health_status(telemetry: &RawDeviceTelemetry)
+         -> String {
+                     let label = match telemetry.device_kind.as_str() {
+                         "ptt_v1" => "IoT-пульт v1",
+                         "ptt_v2_rugged" => "Захищений IoT-пульт v2",
+                         "mobile_gateway" => "Мобільний шлюз",
+                         _ => "Невідомий пристрій",
+                     };
+                     let drain = estimate_drain_percent(telemetry);
+                     let remaining =
+         telemetry.battery_percent.saturating_sub(drain);
+                     let state = if is_battery_critical(telemetry) {
+                         "УВАГА: низький заряд"
+                     } else {
+                         "НОРМА"
+                     };
+                     format!("{label} | залишок: {remaining}% | стан:
+         {state}")
+                 }
+             }
+
+
+В.6 Метод Replace Conditional with Polymorphism — код після рефакторингу
+GitHub       репозиторій:   https://github.com/NureChmutYevhen/ark-pzpi-24-3-chmut-
+yevhen/blob/main/Pract2/pzpi-24-3-chmut-yevhen-pract2/code-examples-refactoring-
+methods.rs
+             /// Код після рефакторингу: кожна модель пристрою реалізує
+         спільний трейт
+             /// `FieldDevice`, що усуває дубльовані розгалуження й
+         відповідає принципу Open/Closed.
+             pub mod after {
+                 /// Поліморфний інтерфейс апаратного пристрою польового
+         журналу.
+                 pub trait FieldDevice {
+                     /// Людиночитана назва моделі пристрою.
+                     fn label(&self) -> &'static str;
+                                                                      24
+
+
+              /// Прогнозована витрата заряду батареї (%) за сесію
+запису.
+            fn estimate_drain_percent(&self, recording_secs: u32,
+temperature_c: i16) -> u8;
+
+              /// Поріг критичного заряду батареї (%).
+              fn critical_threshold(&self) -> u8;
+
+              /// Перевіряє, чи досягнуто критичного рівня заряду.
+              fn is_battery_critical(&self, battery_percent: u8) ->
+bool {
+                  battery_percent <= self.critical_threshold()
+              }
+          }
+
+          /// Базовий IoT-пульт першого покоління на базі Raspberry
+Pi.
+          pub struct PttControllerV1;
+
+          impl FieldDevice for PttControllerV1 {
+              fn label(&self) -> &'static str {
+                  "IoT-пульт v1"
+              }
+
+            fn estimate_drain_percent(&self, recording_secs: u32,
+temperature_c: i16) -> u8 {
+                let cold_penalty = u32::from(temperature_c < 0) *
+2;
+                u8::try_from((recording_secs / 15) + 1 +
+cold_penalty).unwrap_or(u8::MAX)
+            }
+
+              fn critical_threshold(&self) -> u8 {
+                  20
+              }
+          }
+
+        /// Захищений промисловий IoT-пульт другого покоління зі
+зниженим енергоспоживанням.
+        pub struct RuggedPttControllerV2;
+
+          impl FieldDevice for RuggedPttControllerV2 {
+              fn label(&self) -> &'static str {
+                  "Захищений IoT-пульт v2"
+              }
+
+            fn estimate_drain_percent(&self, recording_secs: u32,
+temperature_c: i16) -> u8 {
+                let cold_penalty = u32::from(temperature_c < 0);
+                u8::try_from((recording_secs / 30) + 1 +
+cold_penalty).unwrap_or(u8::MAX)
+            }
+
+              fn critical_threshold(&self) -> u8 {
+                  10
+              }
+          }
+                                                                                   25
+
+                 /// Мобільний шлюз Android для синхронізації аудіо, QR-
+         кодів і фото.
+                 pub struct MobileGateway;
+
+                  impl FieldDevice for MobileGateway {
+                      fn label(&self) -> &'static str {
+                          "Мобільний шлюз"
+                      }
+
+                     fn estimate_drain_percent(&self, recording_secs: u32,
+         temperature_c: i16) -> u8 {
+                         let cold_penalty = u32::from(temperature_c < 0);
+                         u8::try_from((recording_secs / 20) + 2 +
+         cold_penalty).unwrap_or(u8::MAX)
+                     }
+
+                      fn critical_threshold(&self) -> u8 {
+                          15
+                      }
+                  }
+
+                 /// Формує діагностичний статус без жодного умовного
+         оператора за типом пристрою.
+                 #[must_use]
+                 pub fn build_health_status(
+                     device: &dyn FieldDevice,
+                     battery_percent: u8,
+                     recording_secs: u32,
+                     temperature_c: i16,
+                 ) -> String {
+                     let drain =
+         device.estimate_drain_percent(recording_secs, temperature_c);
+                     let remaining = battery_percent.saturating_sub(drain);
+                     let state = if
+         device.is_battery_critical(battery_percent) {
+                         "УВАГА: низький заряд"
+                     } else {
+                         "НОРМА"
+                     };
+                     format!("{} | залишок: {remaining}% | стан: {state}",
+         device.label())
+                 }
+             }
+         }
+
+
+В.7 Модульні тести перевірки еквівалентності поведінки
+GitHub       репозиторій:   https://github.com/NureChmutYevhen/ark-pzpi-24-3-chmut-
+yevhen/blob/main/Pract2/pzpi-24-3-chmut-yevhen-pract2/code-examples-refactoring-
+methods.rs
+         #[cfg(test)]
+         mod tests {
+             use crate::replace_conditional_with_polymorphism::{
+                 after as poly_after, before as poly_before,
+             };
+             use crate::replace_data_value_with_object::{after as val_after,
+                                                                     26
+
+before as val_before};
+    use crate::replace_temp_with_query::{after as query_after,
+before as query_before};
+
+    #[test]
+    fn replace_temp_with_query_preserves_behavior() {
+        let cases = [
+            ("Петренко", 12_000, 45.0, " Перевірено опору №4 "),
+            (
+                "Іваненко",
+                30_000,
+                95.0,
+                "Виявлено витік мастила на вузлі Б",
+            ),
+            ("Сидоренко", 25_000, 72.0, "Пошкодження ізоляції
+кабелю"),
+            ("Коваленко", 18_000, 68.0, "Плановий огляд щитка"),
+            ("Петренко", 0, 40.0, "Нульова тривалість"),
+            ("Петренко", 65_000, 40.0, "Перевищення таймера"),
+            ("Петренко", 5_000, 40.0, "   "),
+        ];
+
+        for (worker, duration_ms, noise_db, transcript) in cases {
+            let old_draft = query_before::FieldLogDraft {
+                worker,
+                duration_ms,
+                noise_db,
+                transcript,
+            };
+            let new_draft = query_after::FieldLogDraft {
+                worker,
+                duration_ms,
+                noise_db,
+                transcript,
+            };
+            assert_eq!(old_draft.build_summary(),
+new_draft.build_summary());
+        }
+    }
+
+    #[test]
+    fn replace_data_value_with_object_preserves_behavior() {
+        let raw = val_before::RawVoicePacket {
+            device_code: String::from(" rpi-04 "),
+            duration_ms: 15_000,
+            latitude: 49.9935,
+            longitude: 36.2304,
+        };
+        let old_audit = val_before::format_audit_line(&raw,
+16_000).expect("валідний пакет");
+        let old_bounds = val_before::is_within_site_bounds(&raw,
+(49.9, 50.1), (36.1, 36.4))
+            .expect("координати");
+
+        let packet = val_after::VoicePacket {
+            device: val_after::DeviceSerial::new(" rpi-04
+").expect("валідний серійний код"),
+            duration:
+val_after::RecordingDuration::new(15_000).expect("валідна
+                                                                    27
+
+тривалість"),
+            location: val_after::GeoPoint::new(49.9935,
+36.2304).expect("валідні координати"),
+        };
+        assert_eq!(old_audit, packet.format_audit_line(16_000));
+        assert_eq!(
+            old_bounds,
+            packet.location.is_within_bounds((49.9, 50.1), (36.1,
+36.4))
+        );
+
+        // Перевірка інваріантів доменних об'єктів-значень
+        assert!(val_after::DeviceSerial::new("BAD").is_err());
+        assert!(val_after::RecordingDuration::new(0).is_err());
+        assert!
+(val_after::RecordingDuration::new(65_000).is_err());
+        assert!(val_after::GeoPoint::new(120.0, 36.0).is_err());
+    }
+
+   #[test]
+   fn polymorphism_preserves_behavior_across_all_devices() {
+       let devices: [(&str, &dyn poly_after::FieldDevice); 3] = [
+           ("ptt_v1", &poly_after::PttControllerV1),
+           ("ptt_v2_rugged", &poly_after::RuggedPttControllerV2),
+           ("mobile_gateway", &poly_after::MobileGateway),
+       ];
+
+        for (kind, device) in devices {
+            for (battery, secs, temp) in [(80, 45, 18), (15, 60,
+-8), (9, 30, -15)] {
+                let raw = poly_before::RawDeviceTelemetry {
+                     device_kind: String::from(kind),
+                     battery_percent: battery,
+                     recording_secs: secs,
+                     temperature_c: temp,
+                };
+                let old_status =
+poly_before::build_health_status(&raw);
+                let new_status =
+poly_after::build_health_status(device, battery, secs, temp);
+                assert_eq!(old_status, new_status);
+            }
+        }
+    }
+}
