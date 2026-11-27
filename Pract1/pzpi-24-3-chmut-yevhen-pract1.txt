@@ -1,0 +1,754 @@
+                    МІНІСТЕРСТВО ОСВІТИ І НАУКИ УКРАЇНИ
+   ХАРКІВСЬКИЙ НАЦІОНАЛЬНИЙ УНІВЕРСИТЕТ РАДІОЕЛЕКТРОНІКИ
+
+
+
+                          Кафедра Програмної інженерії
+
+
+
+
+                                      Звіт
+                          до практичного завдання №1
+     з дисципліни: «Аналіз та рефакторинг коду програмного забезпечення»
+  з теми: «Основні рекомендації написання коду для мови програмування Rust»
+
+
+
+
+Виконали:                                                          Перевірив:
+ст. гр. ПЗПІ-24-3                                             ст. викл. каф. ПІ
+Чмут Є. О.                                                      Сокорчук І. П.
+
+
+
+
+                                 Харків – 2026
+                                                                                   2
+      1 ОСНОВНІ РЕКОМЕНДАЦІЇ НАПИСАННЯ КОДУ ДЛЯ МОВИ
+                            ПРОГРАМУВАННЯ RUST
+
+      1.1 Історія змін
+
+Таблиця 1.1 – Історія змін звіту
+                         Версія
+ №         Дата                    Опис змін та виправлень
+                          звіту
+                                   Досліджено офіційні настанови оформлення
+                                   програмного коду мовою Rust (RFC 430, Rust
+  1     30.10.2026        0.1
+                                   API Guidelines, rustfmt, rustdoc) та створено
+                                   початкову чернетку презентації.
+                                   Доопрацьовано презентацію до 12 слайдів
+                                   відповідно до академічних вимог, реалізовано
+                                   компільований крейт із прикладами коду та
+  2     25.11.2026        1.0      автоматичними тестами (5 модульних і 5 тестів
+                                   документації), оформлено звіт за ДСТУ
+                                   3008:2015 та експортовано текстову версію у
+                                   форматі UTF-8.
+
+      1.2 Завдання
+
+      Обрати мову програмування (Rust), дослідити основні рекомендації та
+стандарти оформлення якісного, читабельного й підтримуваного програмного коду
+для цієї мови, продемонструвати виявлені правила на власних компільованих
+прикладах коду (до та після застосування рекомендацій), обґрунтувати важливість
+кожної рекомендації, підготувати презентацію доповіді на 12 слайдів, сценарій
+та хронологічний опис відеодоповіді, оформити звіт відповідно до вимог ДСТУ
+3008:2015, експортувати його у формати PDF і TXT (UTF-8) та розмістити
+програмний код і текстовий звіт у власному репозиторії GitHub.
+
+      1.3 Опис виконаної роботи
+
+      1.3.1 Значення стандартів оформлення коду в екосистемі Rust
+
+      Мова програмування Rust вирізняється тим, що вимоги до якості та
+стилю оформлення коду є не лише неформальними домовленостями спільноти,
+а й частиною офіційного інструментарію розробки. Базові правила визначено в
+                                                                                                       3
+офіційному документі RFC 430, посібнику Rust API Guidelines та специфікаціях
+форматувальника «rustfmt». Дотримання єдиного стилю знижує когнітивне
+навантаження під час рецензування коду, забезпечує передбачуваність програмних
+інтерфейсів за принципом найменшого здивування та дає змогу виявляти потенційні
+помилки ще на етапі компіляції.
+
+       1.3.2 Правила іменування ідентифікаторів (RFC 430)
+
+       Компілятор «rustc» містить вбудовані перевірки регістру ідентифікаторів
+(«non_camel_case_types»,            «non_snake_case»,      «non_upper_case_globals»),               тому
+порушення конвенцій одразу супроводжується попередженнями під час збирання.
+Основні вимоги наведено в Таблиця 1.2.
+
+Таблиця 1.2 – Конвенції іменування ідентифікаторів у мові Rust
+Елемент коду               Конвенція              Приклад                   Перевірка
+Типи, структури,
+                           UpperCamelCase         UserAccount, UserStatus   non_camel_case_types
+перелічення, трейти
+Функції, методи, змінні,                          parse_server_config,
+                           snake_case                                       non_snake_case
+модулі                                            user_id
+
+Константи та статичні
+                           SCREAMING_SNAKE_CASE   MAX_BUFFER_SIZE           non_upper_case_globals
+змінні
+Часи життя (lifetimes)     Короткий snake_case    'a, 'de, 'reader          Апостроф на початку
+Акроніми в іменах типів    Як звичайні слова      HttpServer                API Guidelines C-CASE
+
+
+
+       Недотримання правил іменування ускладнює розрізнення типів, локальних
+змінних і констант під час швидкого перегляду коду, що збільшує час супроводу
+проєкту.
+
+       1.3.3 Форматування коду та структура Cargo-проєкту
+
+       Офіційним стандартом візуального форматування є утиліта «rustfmt», яка
+автоматично підтримує єдиний стиль для всієї команди:
+       –    відступи завширшки рівно 4 пробіли без використання символів
+            табуляції;
+       –    розміщення початкової фігурної дужки на тому ж рядку (стиль K&R);
+       –    обмеження максимальної довжини рядка до 100 символів для зручного
+            порівняння змін у системі контролю версій;
+                                                                                 4
+      –   обов’язкові завершальні коми у багаторядкових переліках полів,
+          параметрів і варіантів «match», що зменшує обсяг змін під час додавання
+          нових елементів.
+      Структура проєкту під керуванням Cargo передбачає відокремлення
+маніфесту «Cargo.toml» від вихідного коду в каталозі «src/» та інтеграційних тестів
+у «tests/». У сучасних редакціях Rust модульна ієрархія будується без надлишкових
+файлів «mod.rs» (через пару «module.rs» і каталог «module/»), а файли «main.rs» і
+«lib.rs» залишаються компактними точками входу з мінімальною логікою.
+
+      1.3.4 Культура коментування та документування «rustdoc»
+
+      Звичайні коментарі («//») призначені для розробників і повинні пояснювати
+причину прийняття нетривіального рішення («чому»), а не переказувати очевидну
+дію оператора («що»). Критично важливою конвенцією екосистеми Rust є
+обов’язковий коментар «// SAFETY:» перед кожним блоком «unsafe», який
+формально обґрунтовує дотримання інваріантів безпеки пам’яті (див. функцію
+«read_first_byte» у додатку В).
+      Публічні сутності документуються коментарями «///» (зовнішніми) та «//!»
+(внутрішніми для модулів і крейта) із використанням стандартних розділів «#
+Errors», «# Panics», «# Safety» та «# Examples». Інструмент «rustdoc» формує
+HTML-довідник, а команда «cargo test --doc» автоматично компілює та виконує всі
+приклади коду в документації, унеможливлюючи її застарівання.
+
+      1.3.5 Типобезпека, усунення «магічних значень» та обробка помилок
+
+      Використання нетипізованих числових кодів і довгих послідовностей
+примітивних аргументів провокує приховані дефекти. У мові Rust рекомендовано:
+      –   замінювати       «магічні       числа»    іменованими       константами
+          («MAX_BUFFER_SIZE») або переліченнями «enum» («UserStatus»
+          замість кодів «1», «2», «3»);
+      –   застосовувати патерн «Newtype» («struct Timeout(pub Duration)»)
+          та семантичні перелічення («ConnectionTarget»), щоб компілятор
+          унеможливив сплутування порядку аргументів і одиниць вимірювання;
+                                                                                  5
+         –   уникати аварійного завершення програми через «.unwrap()» і «panic!()» у
+             робочому коді, повертаючи відновлювані помилки через «Result<T, E>»
+             (наприклад, «ConfigError») і поширюючи їх вгору оператором «?».
+
+     1.3.6 Перевірка програмних прикладів та автоматизація контролю стилю
+
+     Усі розглянуті рекомендації реалізовано у вигляді самодостатнього
+крейта «rust_code_conventions» у файлі «Pract1/pzpi-24-3-chmut-yevhen-pract1/code-
+examples-code-conventions.rs» (повний лістинг наведено у додатку В). Модуль
+«bad_style» ілюструє типові порушення, а модуль «idiomatic_style» — коректні
+ідіоматичні рішення з похідними трейтами «#[derive(...)]», атрибутом «#[must_use]»
+і виконуваними прикладами документації.
+     Проведено автоматизовану перевірку якості коду інструментами екосистеми
+Cargo:
+         –   «cargo fmt --check» — 0 зауважень щодо форматування;
+         –   «cargo clippy --all-targets -- -D warnings» — 0 попереджень статичного
+             аналізу (під час перевірки лінтер додатково підказав спрощення шаблону
+             порожнього зрізу «Some([])» у функції «process_payload»);
+         –   «cargo test» — успішно пройдено всі 5 модульних тестів та всі 5 тестів
+             документації («Doc-tests»).
+
+     1.4 Висновки
+
+     У ході виконання практичного завдання № 1 досліджено та систематизовано
+основні правила оформлення програмного коду мовою програмування Rust.
+         –   Розглянуто    офіційні   конвенції   іменування   ідентифікаторів    за
+             специфікацією RFC 430, вимоги форматувальника «rustfmt», організацію
+             Cargo-проєктів, правила коментування («// SAFETY:») та документування
+             «rustdoc».
+         –   На компільованих прикладах коду продемонстровано переваги строгої
+             типізації (патерн «Newtype», «enum»), усунення «магічних значень» і
+             безпечної обробки помилок через «Result<T, E>» та оператор «?» без
+             використання «unwrap()».
+                                                                              6
+–   Отримано практичні навички автоматизованого контролю стилю та якості
+    коду за допомогою «cargo fmt», «cargo clippy» і «cargo test» (включно з doc-
+    тестами). Підготовлено презентацію на 12 слайдів, сценарій відеодоповіді
+    та звіт за вимогами ДСТУ 3008:2015.
+                                                                              7
+                     2 ВИКОРИСТАНІ ДЖЕРЕЛА
+
+1.   Klabnik S., Nichols C. The Rust Programming Language. 2nd ed. San
+     Francisco: No Starch Press, 2023. 560 p.
+2.   Rust API Guidelines. URL: https://rust-lang.github.io/api-guidelines/ (дата
+     звернення: 25.11.2026).
+3.   Rust RFC 0430: Finalizing naming conventions. URL: https://rust-lang.
+     github.io/rfcs/0430-finalizing-naming-conventions.html   (дата   звернення:
+     25.11.2026).
+4.   The rustdoc Book. URL: https://doc.rust-lang.org/rustdoc/ (дата звернення:
+     25.11.2026).
+5.   Rustfmt & Clippy Documentation. URL: https://doc.rust-lang.org/clippy/
+     (дата звернення: 25.11.2026).
+6.   Martin R. C. Clean Code: A Handbook of Agile Software Craftsmanship.
+     Boston: Prentice Hall, 2008. 464 p.
+7.   ДСТУ 3008:2015. Інформація та документація. Звіти у сфері науки і
+     техніки. Структура та правила оформлювання. Київ: ДП «УкрНДНЦ»,
+     2016. 26 с.
+                                                                               8
+                                  ДОДАТОК А
+                                 ВІДЕОЗАПИС
+
+     Відеозапис доповіді на YouTube: https://youtu.be/C5i6bwMt6g0
+     Хронологічний опис відеозапису:
+     00:00 — Титульний слайд і представлення доповіді
+00:21 — Зміст і значення правил оформлення коду в Rust
+01:02 — Стандарти іменування ідентифікаторів (RFC 430)
+02:05 — Форматування коду та інструмент «rustfmt»
+02:46 — Організація структури Cargo-проєкту та модулів
+03:29 — Культура коментування та конвенція «SAFETY»
+04:09 — Документування «rustdoc» та виконувані doc-тести
+04:50 — Типізація та усунення «магічних значень» («Newtype», «enum»)
+05:31 — Безпечна обробка помилок через «Result» і оператор «?»
+06:08 — Порівняльний приклад коду до та після стилізації
+06:53 — Тестування й автоматизація контролю якості («fmt», «clippy», «test»)
+07:35 — Висновки та використані джерела
+                                                               9
+                       ДОДАТОК Б
+                СЛАЙДИ ПРЕЗЕНТАЦІЇ
+
+
+
+
+     Рисунок Б.1 – Титульний слайд презентації ПЗ № 1
+
+
+
+
+Рисунок Б.2 – Зміст і значення правил оформлення коду в Rust
+                                                               10
+
+
+
+
+Рисунок Б.3 – Стандарти іменування ідентифікаторів (RFC 430)
+
+
+
+
+   Рисунок Б.4 – Форматування коду та інструмент rustfmt
+                                                               11
+
+
+
+
+Рисунок Б.5 – Організація структури Cargo-проєкту та модулів
+
+
+
+
+ Рисунок Б.6 – Культура коментування та конвенція SAFETY
+                                                               12
+
+
+
+
+Рисунок Б.7 – Документування rustdoc та виконувані doc-тести
+
+
+
+
+   Рисунок Б.8 – Типізація та усунення «магічних значень»
+                                                                       13
+
+
+
+
+        Рисунок Б.9 – Безпечна обробка помилок без unwrap()
+
+
+
+
+Рисунок Б.10 – Порівняльний приклад: до та після застосування правил
+                                                                 14
+
+
+
+
+Рисунок Б.11 – Тестування й автоматизація контролю якості коду
+
+
+
+
+       Рисунок Б.12 – Висновки та використані джерела
+                                                                               15
+                                  ДОДАТОК В
+                                ПРОГРАМНИЙ КОД
+
+В.1 Приклади порушень стилю оформлення коду («bad_style»)
+GitHub           репозиторій:    https://github.com/NureChmutYevhen/ark-pzpi-24-3-
+chmut-yevhen/blob/main/Pract1/pzpi-24-3-chmut-yevhen-pract1/code-examples-code-
+conventions.rs
+         //! Приклади дотримання та порушення правил оформлення програмного
+         коду в Rust.
+         //!
+         //! Модуль містить два розділи:
+         //! - [`bad_style`] — демонстрація типових порушень конвенцій RFC
+         430, магічних чисел
+         //!   та небезпечної обробки помилок;
+         //! - [`idiomatic_style`] — ідіоматичні реалізації відповідно до
+         Rust API Guidelines,
+         //!   з документаційними коментарями, doc-тестами, патерном Newtype
+         і типізованою
+         //!   обробкою помилок.
+
+         /// Приклади неідіоматичного коду з типовими порушеннями стилю.
+         #[allow(
+             non_camel_case_types,
+             dead_code,
+             clippy::needless_bool,
+             clippy::needless_return,
+             clippy::missing_errors_doc
+         )]
+         pub mod bad_style {
+             /// Порушення регістру типу (`userAccount`), скорочені імена
+         полів та магічні числа.
+             pub struct userAccount {
+                 pub id: i32,
+                 pub u_name: String,
+                 /// 1 — активний, 2 — заблокований, 3 — очікує
+         підтвердження.
+                 pub st: i32,
+             }
+
+             /// Неідіоматичний умовний вираз замість прямого булевого
+         порівняння.
+             pub fn chk_status(u: &userAccount) -> bool {
+                 if u.st == 1 {
+                     return true;
+                 } else {
+                     return false;
+                 }
+             }
+
+             /// Надмірне використання примітивних типів: порядок параметрів
+         легко переплутати.
+             pub fn format_connection_raw(host: &str, port: u16,
+         timeout_sec: u32) -> String {
+                 format!("{host}:{port} (timeout={timeout_sec}s)")
+                                                                              16
+
+            }
+
+             /// Небезпечне розбирання порту з аварійним завершенням через
+         `unwrap()`.
+             pub fn parse_port_unsafe(raw: &str) -> u16 {
+                 raw.trim().parse::<u16>().unwrap()
+             }
+         }
+
+
+В.2 Ідіоматичні приклади оформлення коду мовою Rust («idiomatic_style»)
+GitHub           репозиторій:   https://github.com/NureChmutYevhen/ark-pzpi-24-3-
+chmut-yevhen/blob/main/Pract1/pzpi-24-3-chmut-yevhen-pract1/code-examples-code-
+conventions.rs
+         /// Ідіоматичні приклади оформлення програмного коду мовою Rust.
+         pub mod idiomatic_style {
+             use std::fmt;
+             use std::fs;
+             use std::num::ParseIntError;
+             use std::path::Path;
+             use std::time::Duration;
+
+            /// Максимально допустимий розмір буфера телеметрії в байтах.
+            pub const MAX_BUFFER_SIZE: usize = 64 * 1024;
+
+            /// Статус облікового запису користувача системи.
+            #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+            pub enum UserStatus {
+                /// Обліковий запис активний і має доступ до системи.
+                Active,
+                /// Обліковий запис заблоковано адміністратором.
+                Banned,
+                /// Обліковий запис очікує підтвердження.
+                Pending,
+            }
+
+            /// Профіль користувача зі строгою типізацією полів.
+            #[derive(Debug, Clone, PartialEq, Eq)]
+            pub struct UserAccount {
+                /// Унікальний числовий ідентифікатор користувача.
+                pub id: u64,
+                /// Ім'я користувача в системі.
+                pub username: String,
+                /// Поточний статус облікового запису.
+                pub status: UserStatus,
+            }
+
+             impl UserAccount {
+                 /// Повертає `true`, якщо обліковий запис перебуває в
+         активному стані.
+                 ///
+                 /// # Examples
+                 ///
+                 /// ```
+                 /// use rust_code_conventions::idiomatic_style::
+         {UserAccount, UserStatus};
+                                                                     17
+
+       ///
+       /// let account = UserAccount {
+       ///     id: 1,
+       ///     username: String::from("chmut_yevhen"),
+       ///     status: UserStatus::Active,
+       /// };
+       /// assert!(account.is_active());
+       /// ```
+       #[must_use]
+       pub fn is_active(&self) -> bool {
+           matches!(self.status, UserStatus::Active)
+       }
+   }
+
+   /// Типізований інтервал очікування з'єднання (патерн Newtype).
+   #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+   pub struct Timeout(pub Duration);
+
+   /// Цільова адреса мережевого з'єднання.
+   #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+   pub enum ConnectionTarget<'a> {
+       /// Локальний вузол із заданим портом.
+       Localhost(u16),
+       /// Віддалений вузол із назвою хоста та портом.
+       Remote(&'a str, u16),
+   }
+
+    /// Форматує рядок підключення з використанням виразних
+доменних типів.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::time::Duration;
+    /// use rust_code_conventions::idiomatic_style::{
+    ///     format_endpoint, ConnectionTarget, Timeout,
+    /// };
+    ///
+    /// let target = ConnectionTarget::Remote("api.nure.ua", 443);
+    /// let endpoint = format_endpoint(target,
+Timeout(Duration::from_secs(5)));
+    /// assert_eq!(endpoint, "api.nure.ua:443 (timeout=5s)");
+    /// ```
+    #[must_use]
+    pub fn format_endpoint(target: ConnectionTarget<'_>, timeout:
+Timeout) -> String {
+        match target {
+            ConnectionTarget::Localhost(port) => {
+                format!("127.0.0.1:{port} (timeout={}s)",
+timeout.0.as_secs())
+            }
+            ConnectionTarget::Remote(host, port) => {
+                format!("{host}:{port} (timeout={}s)",
+timeout.0.as_secs())
+            }
+        }
+    }
+
+   /// Помилки перевірки корисного навантаження пакета.
+                                                                     18
+
+   #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+   pub enum PayloadError {
+       /// Дані відсутні (`None`).
+       MissingData,
+       /// Масив байтів порожній.
+       EmptyPayload,
+       /// Розмір перевищує константу [`MAX_BUFFER_SIZE`].
+       TooLarge(usize),
+   }
+
+    impl fmt::Display for PayloadError {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            match self {
+                Self::MissingData => write!(f, "відсутні дані
+пакета"),
+                Self::EmptyPayload => write!(f, "порожнє корисне
+навантаження"),
+                Self::TooLarge(size) => {
+                    write!(f, "перевищено ліміт буфера: {size} >
+{MAX_BUFFER_SIZE}")
+                }
+            }
+        }
+    }
+
+   impl std::error::Error for PayloadError {}
+
+    /// Перевіряє коректність корисного навантаження та повертає
+його довжину в байтах.
+    ///
+    /// Демонструє рекомендоване форматування конструкції `match`
+із вартовими умовами
+    /// та завершальними комами відповідно до стандартів `rustfmt`.
+    ///
+    /// # Errors
+    ///
+    /// Повертає [`PayloadError::MissingData`], якщо передано
+`None`,
+    /// [`PayloadError::EmptyPayload`] для порожнього зрізу або
+    /// [`PayloadError::TooLarge`] у разі перевищення
+[`MAX_BUFFER_SIZE`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use rust_code_conventions::idiomatic_style::
+{process_payload, PayloadError};
+    ///
+    /// assert_eq!(process_payload(Some(b"audio")), Ok(5));
+    /// assert_eq!(process_payload(Some(b"")),
+Err(PayloadError::EmptyPayload));
+    /// assert_eq!(process_payload(None),
+Err(PayloadError::MissingData));
+    /// ```
+    pub fn process_payload(data: Option<&[u8]>) -> Result<usize,
+PayloadError> {
+        match data {
+            Some([]) => Err(PayloadError::EmptyPayload),
+            Some(bytes) if bytes.len() > MAX_BUFFER_SIZE => {
+                                                                     19
+
+               Err(PayloadError::TooLarge(bytes.len()))
+           }
+           Some(bytes) => Ok(bytes.len()),
+           None => Err(PayloadError::MissingData),
+       }
+   }
+
+   /// Помилки читання та розбирання конфігурації сервера.
+   #[derive(Debug)]
+   pub enum ConfigError {
+       /// Помилка введення-виведення під час читання файлу.
+       Io(std::io::Error),
+       /// Відсутнє або порожнє поле хоста.
+       MissingHost,
+       /// Некоректний формат номера порту.
+       InvalidPort(ParseIntError),
+   }
+
+    impl fmt::Display for ConfigError {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            match self {
+                Self::Io(err) => write!(f, "помилка читання файлу:
+{err}"),
+                Self::MissingHost => write!(f, "у конфігурації не
+задано хост"),
+                Self::InvalidPort(err) => write!(f, "некоректний
+номер порту: {err}"),
+            }
+        }
+    }
+
+   impl std::error::Error for ConfigError {}
+
+   /// Параметри мережевої конфігурації сервера.
+   #[derive(Debug, Clone, PartialEq, Eq)]
+   pub struct ServerConfig {
+       /// Доменне ім'я або IP-адреса сервера.
+       pub host: String,
+       /// Номер TCP-порту.
+       pub port: u16,
+   }
+
+    /// Розбирає текстову конфігурацію формату `host:port` без
+використання `unwrap()`.
+    ///
+    /// # Errors
+    ///
+    /// Повертає [`ConfigError::MissingHost`] або
+[`ConfigError::InvalidPort`] за
+    /// некоректного формату вхідного рядка.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use rust_code_conventions::idiomatic_style::
+{parse_server_config, ServerConfig};
+    ///
+    /// let cfg = parse_server_config("localhost:8080")?;
+    /// assert_eq!(cfg, ServerConfig {
+                                                                     20
+
+    ///     host: String::from("localhost"),
+    ///     port: 8080,
+    /// });
+    /// # Ok::<(),
+rust_code_conventions::idiomatic_style::ConfigError>(())
+    /// ```
+    pub fn parse_server_config(content: &str) ->
+Result<ServerConfig, ConfigError> {
+        let trimmed = content.trim();
+        let (host, port_str) =
+trimmed.split_once(':').ok_or(ConfigError::MissingHost)?;
+        if host.is_empty() {
+            return Err(ConfigError::MissingHost);
+        }
+        let port =
+port_str.parse::<u16>().map_err(ConfigError::InvalidPort)?;
+        Ok(ServerConfig {
+            host: host.to_owned(),
+            port,
+        })
+    }
+
+    /// Зчитує файл конфігурації та піднімає помилки вгору
+оператором `?`.
+    ///
+    /// # Errors
+    ///
+    /// Повертає [`ConfigError::Io`], якщо файл недоступний, або
+помилку розбирання.
+    pub fn read_server_config(path: &Path) -> Result<ServerConfig,
+ConfigError> {
+        let content =
+fs::read_to_string(path).map_err(ConfigError::Io)?;
+        parse_server_config(&content)
+    }
+
+    /// Обчислює площу прямокутника з контролем переповнення.
+    ///
+    /// # Panics
+    ///
+    /// Панікує, якщо добуток перевищує межу типу `u32`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use rust_code_conventions::idiomatic_style::calculate_area;
+    ///
+    /// assert_eq!(calculate_area(5, 10), 50);
+    /// ```
+    #[must_use]
+    pub fn calculate_area(width: u32, height: u32) -> u32 {
+        width
+            .checked_mul(height)
+            .expect("переповнення типу u32 під час обчислення
+площі")
+    }
+
+    /// Демонструє обов'язкову конвенцію коментаря `// SAFETY:`
+перед блоком `unsafe`.
+                                                                                21
+
+             #[must_use]
+             pub fn read_first_byte(slice: &[u8]) -> Option<u8> {
+                 if slice.is_empty() {
+                     return None;
+                 }
+                 // SAFETY: вище гарантовано, що зріз непорожній
+         (`slice.len() >= 1`), тому
+                 // вказівник `slice.as_ptr()` є валідним, вирівняним і
+         вказує на ініціалізований байт.
+                 let first = unsafe { *slice.as_ptr() };
+                 Some(first)
+             }
+         }
+
+
+В.3 Модульні тести перевірки прикладів коду
+GitHub           репозиторій:     https://github.com/NureChmutYevhen/ark-pzpi-24-3-
+chmut-yevhen/blob/main/Pract1/pzpi-24-3-chmut-yevhen-pract1/code-examples-code-
+conventions.rs
+         #[cfg(test)]
+         mod tests {
+             use std::path::Path;
+             use std::time::Duration;
+
+             use crate::bad_style::{chk_status, format_connection_raw,
+         parse_port_unsafe, userAccount};
+             use crate::idiomatic_style::{
+                 calculate_area, format_endpoint, parse_server_config,
+         process_payload, read_first_byte,
+                 read_server_config, ConfigError, ConnectionTarget,
+         PayloadError, ServerConfig, Timeout,
+                 UserAccount, UserStatus, MAX_BUFFER_SIZE,
+             };
+
+            #[test]
+            fn user_status_matches_legacy_behavior() {
+                let legacy = userAccount {
+                    id: 7,
+                    u_name: String::from("worker_1"),
+                    st: 1,
+                };
+                let idiomatic = UserAccount {
+                    id: 7,
+                    username: String::from("worker_1"),
+                    status: UserStatus::Active,
+                };
+
+                   assert_eq!(chk_status(&legacy), idiomatic.is_active());
+            }
+
+            #[test]
+            fn endpoint_formatting_matches_newtype_and_raw() {
+                let raw = format_connection_raw("127.0.0.1", 5432, 10);
+                let typed = format_endpoint(
+                    ConnectionTarget::Localhost(5432),
+                    Timeout(Duration::from_secs(10)),
+                                                                   22
+
+        );
+        assert_eq!(raw, typed);
+    }
+
+    #[test]
+    fn payload_validation_handles_boundaries() {
+        assert_eq!(process_payload(None),
+Err(PayloadError::MissingData));
+        assert_eq!(process_payload(Some(&[])),
+Err(PayloadError::EmptyPayload));
+        assert_eq!(process_payload(Some(&[1, 2, 3])), Ok(3));
+
+        let oversized = vec![0_u8; MAX_BUFFER_SIZE + 1];
+        assert_eq!(
+            process_payload(Some(&oversized)),
+            Err(PayloadError::TooLarge(MAX_BUFFER_SIZE + 1))
+        );
+    }
+
+    #[test]
+    fn config_parsing_avoids_panics() {
+        assert_eq!(parse_port_unsafe("8080"), 8080);
+
+        let parsed = parse_server_config("api.local:8080");
+        assert!(matches!(parsed, Ok(ServerConfig { port:
+8080, .. })));
+        assert!(matches!(
+            parse_server_config(":8080"),
+            Err(ConfigError::MissingHost)
+        ));
+        assert!(matches!(
+            parse_server_config("api.local:invalid"),
+            Err(ConfigError::InvalidPort(_))
+        ));
+        assert!(matches!(
+            read_server_config(Path::new("/nonexistent/notes-on-
+walk.cfg")),
+            Err(ConfigError::Io(_))
+        ));
+    }
+
+    #[test]
+    fn safety_and_area_examples_work() {
+        assert_eq!(calculate_area(4, 12), 48);
+        assert_eq!(read_first_byte(&[]), None);
+        assert_eq!(read_first_byte(b"Rust"), Some(b'R'));
+    }
+}

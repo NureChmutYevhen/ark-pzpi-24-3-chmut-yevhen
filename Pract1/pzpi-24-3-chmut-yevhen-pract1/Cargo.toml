@@ -1,0 +1,8 @@
+[package]
+name = "rust_code_conventions"
+version = "0.1.0"
+edition = "2021"
+description = "Приклади правил оформлення програмного коду мовою Rust (ПЗ №1)"
+
+[lib]
+path = "code-examples-code-conventions.rs"
